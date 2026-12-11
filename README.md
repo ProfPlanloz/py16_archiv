@@ -1,164 +1,240 @@
-# p16archiv 2.2.0 — Compression & Performance
+# p16archiv
 
-Creates and unpacks `.p16archiv` files, generates standalone SFX carts for the py-16 fantasy console, and optionally supports Hypercube7D encryption.
+Archive and self-extracting cartridge tools for the py-16 fantasy console.
 
-## Getting started
+- A native, text-based `.p16archiv` format with per-file and whole-archive SHA-256 checks, optional per-member compression and a strict parser
+- ZIP and TAR import/export
+- Self-extracting Python carts (SFX) that install and start games on the console
+- Authenticated file encryption, detached Ed25519 signatures and a local trusted-key store
+- Batch jobs, build profiles, damaged-archive recovery
+- A Tkinter desktop app and a headless CLI that share the same code
 
-Python 3.9 or later with Tkinter (on Linux, install `python3-tk` if necessary). Run from the directory **above** the `p16archiv` package:
+Nothing is ever executed while packing, verifying or detecting start files: Python starters are only parsed.
 
-```bash
-python3 -m p16archiv
+## Installation
+
+Python 3.10 or newer.
+
+```sh
+pip install .                 # core: archives, ZIP/TAR, SFX carts, recovery
+pip install ".[security]"     # AES-256-GCM / ChaCha20-Poly1305, Argon2id, Ed25519 signatures
+pip install ".[dnd]"          # drag and drop in the desktop app (tkinterdnd2)
 ```
 
-Alternatively, open `p16archiv/__main__.py` in IDLE and press F5. Optionally install `tkinterdnd2` with pip for drag and drop. Hypercube7D and the existing KDF dependencies remain optional and are not included in this ZIP. The archive GUI does not require py-16. Running the generated carts requires the existing py-16 engine (native launchers are based on the tested v3 cart schema of console v1.2).
+The desktop app needs Tkinter (on Debian/Ubuntu: `sudo apt install python3-tk`). The default encryption (`encrypt`) and signatures need the `cryptography` package from the `security` extra.
 
-## New in 2.2.0: Compression and performance
+The legacy Hypercube7D cipher is optional. It is loaded from an installed `hypercube7d` package, or from a loose copy (`cipher.py`, `exceptions.py`) in a folder you name explicitly with an absolute path:
 
-Two independent compression selectors are available on the main tab. Both default to AUTO in the GUI.
-
-| Archive compression | Description |
-|---|---|
-| STORE | No compression; writes the original legacy archive format. |
-| ZLIB | General-purpose compression, level 6. |
-| LZMA | XZ compression, preset 6; may use more time and memory. |
-| BZIP2 | Bzip2 compression, level 9. |
-| AUTO | Tests all three codecs and STORE independently for each file; retains the smallest binary payload. |
-
-AUTO may take longer than a fixed codec, and small files can have more metadata overhead than in the legacy format. All compression is lossless. The codecs are part of Python's standard library; the desktop installation needs working zlib, bz2 and lzma modules.
-
-SFX compression is independent of desktop archive compression. Choose STORE, ZLIB or AUTO. AUTO compresses the entire embedded JSON payload with zlib and uses STORE if that is smaller or equal. The SFX runtime needs only zlib, which was already used for Canvas and native launcher data. A desktop archive compressed with LZMA or BZIP2 can still be exported as a ZLIB SFX through the Python API. The GUI builds an intermediate legacy archive for SFX export rather than compressing and immediately decompressing it.
-
-- Verification reports original byte count, packed payload bytes before Base64, archive format version and SHA-256. Packed payload size is not the final on-disk archive size, which also includes text metadata and Base64 overhead.
-- The original file SHA-256 hashes and global hash are unchanged by compression. SFX installation identity is based on the original JSON payload, not the selected codec, so changing compression or styling does not reinstall identical content.
-- Verification no longer retains all decoded files in memory. The SFX extractor reuses already validated records for its post-extraction check, avoiding a second decompression pass. Installed file checks use 64 KiB chunks.
-- Full file streaming is not yet implemented. Packing, parsing for extraction and SFX generation still hold data in memory. AUTO can be more CPU-intensive, especially on large files.
-
-### Compatibility and format
-
-STORE is byte-format compatible with v2.1.0; older valid archives remain readable. Other desktop modes write the versioned text format beginning with `# P16ARCHIV v2`. Each file block adds `compression` and `size` (original byte length) and uses `payload` for Base64-encoded packed bytes instead of `contents`. All existing sequence numbers, paths, hash fields and end markers are retained. The codec is `store`, `zlib`, `lzma` or `bzip2`; AUTO is a packing policy, not a stored codec. Older p16archiv releases cannot read v2 archives; use STORE when exchanging files with them. Existing SFX carts remain unchanged.
-
-The v2 reader rejects unknown codecs, truncated streams, trailing compressed data, incorrect sizes and invalid hashes before extracting. V2 limits are 256 MiB uncompressed per file and 512 MiB total original data; LZMA decoding has a 128 MiB memory limit. The embedded SFX JSON payload (including its Base64 overhead) is limited to 512 MiB. Legacy STORE desktop archives retain their previous limits. These limits reduce decompression risks but are not a general resource sandbox.
-
-```python
-from p16archiv import build_archive, build_sfx_script, verify_archive
-
-content = build_archive(entries, author="Me", compression="auto")
-info = verify_archive(content)
-print(info.format_version, info.total_bytes, info.packed_bytes)
-script = build_sfx_script(content, "main.py", compression="auto")
+```sh
+export P16ARCHIV_HYPERCUBE7D_DIR=/opt/hypercube7d
 ```
 
-The `build_archive` API defaults to STORE for backward compatibility. `build_sfx_script` defaults to AUTO. Both accept case-insensitive compression names. Encryption remains a separate layer and its file format is unchanged.
+Files with those names in the current folder are never imported.
 
-## Added in 2.1.0: Archive verification and data safety
+## Quick start
 
-- **Verify Archive** on the main tab checks the file count, ordering, complete end markers, Base64 data, all per-file SHA-256 hashes, global data hash and paths. Nothing is extracted or executed.
-- The desktop extractor and SFX builder use the same validation. An invalid archive is rejected before any files are written. Correctly created older archives remain readable; intentionally incomplete archives or malformed archives previously accepted silently do not.
-- During desktop extraction, identical existing files are reused. A different file or unsafe destination path aborts the operation before extraction starts. Choose another destination or back up your own files first. Characters and names that are invalid on Windows, as well as case-insensitive path collisions, are rejected even on Linux to keep archives portable.
-- Desktop export, encryption and decryption first write a temporary file in the destination directory and publish it only on success. Existing output files are preserved on failure. Input and output must not be the same file (including hard-link aliases). Newly extracted files are published atomically without overwriting; the destination file system must support hard links (e.g. ext4/NTFS, not FAT/exFAT). If unsupported, the operation fails safely. A later I/O error may leave already published files in the destination; this is not a global transaction and does not protect against concurrent malicious changes to the destination directory.
-- The Hypercube7D format and default KDF parameters are unchanged. KDF headers are bounded before key derivation: Argon2id up to 256 MiB, time cost up to 10, parallelism up to 16, and time cost multiplied by KiB up to 1,048,576; scrypt nominal memory up to 256 MiB, p up to 8, and memory × p up to 512 MiB. Nonstandard older files outside these limits are rejected. The actual cipher library is not included or practically tested; tests simulate write and authentication failures.
-- The global hash is computed incrementally while packing, without an additional copy of all raw data. The archive text and decoded files for extraction are still held in memory. Full streaming, CLI and the archive explorer are future work. SHA-256 cannot protect against an attacker who replaces both the files and hashes.
-- The SFX design, Canvas import and modular launcher remain functionally unchanged. Newly generated SFX carts use the common archive validation; older exported carts are not retroactively modified.
-
-Python API:
-
-```python
-from p16archiv import verify_archive, extract_archive
-info = verify_archive(content)
-print(info.file_count, info.total_bytes, info.data_hash)
-result = extract_archive(content, "output")
-print(result.extracted, result.reused)
+```sh
+p16archiv                                   # desktop app (same as: python -m p16archiv)
+p16archiv pack mygame/ -o mygame.p16archiv  # folder contents become archive paths
+p16archiv verify mygame.p16archiv
+p16archiv list mygame.p16archiv --search data/
+p16archiv extract mygame.p16archiv -o out/
+p16archiv sfx mygame/ -o mygame_cart.py --detect
+p16archiv convert mygame.p16archiv -o mygame.zip
 ```
 
-Invalid archives and destination conflicts now raise exceptions instead of returning partial results with warnings. `ExtractResult` retains its existing fields for API compatibility; `reused` counts identical existing files.
+Existing outputs are only replaced with `--force`. Extraction never replaces a different file; identical files are reused.
 
-## Publishing a modular game or application as an SFX PDF
+## Commands
 
-1. Select `Add Folder` and choose the **entire** project folder. All file paths below it are preserved. When dragging and dropping a folder, its name is also included as before.
-2. Click `Detect`. Python starters are inspected statically using the AST, without executing project code. A single candidate is selected automatically; choose one yourself if there are several. The start-file field contains the relative archive path, not an absolute path.
-3. Leave `Exclude Python caches in game SFX` enabled. This option applies only to SFX carts with a Python starter. Ordinary archives, extract-only SFX carts and native cart SFX retain all files.
-4. Optionally customize the manual on the `PDF Manual (SFX-Cart)` tab.
-5. Optionally open `Edit SFX design` or the `SFX Design Editor` tab to customize the appearance (see below).
-6. Choose the SFX compression mode and click `Save as SFX-Cart (.py)`. Open the resulting Python cart in py-16 as usual. F5 saves `.p16` and `.pdf`; F7 opens the PDF editor.
-7. Open the PDF or native SFX cart in the console. Z/A extracts; another Z/A starts the game or application. An empty start-file name means extract only.
+| Area | Commands |
+| --- | --- |
+| Archives | `pack`, `list`, `info`, `verify`, `extract`, `diff` |
+| Editing | `convert`, `recompress`, `add`, `remove`, `rename`, `metadata` |
+| SFX carts | `detect`, `sfx` |
+| Encryption | `encrypt`, `decrypt`, `crypto-info` |
+| Signatures | `keygen`, `sign`, `verify-signature`, `key-fingerprint`, `trust-add`, `trust-list`, `trust-remove` |
+| Batch | `batch-verify`, `batch-pack`, `batch-extract`, `batch-convert`, `batch-recompress`, `batch-sign`, `batch-run` |
+| Recovery | `recover`, `repair` |
+| Desktop | `gui` (also the default without arguments) |
 
-### Supported starters
+`p16archiv <command> -h` lists every option. Common ones:
 
-```python
-import py16
-from doom16.game import init, update, draw
-py16.run(update, draw, init)
+- `-m/--method {auto,store,zlib,lzma,bzip2}`: compression for native archives (default `auto`). For ZIP, `auto` means DEFLATE; TAR compression follows the file suffix.
+- `--author`, `--note`, `--link` (repeatable): archive metadata.
+- `--exclude-cache`: leave out `__pycache__`, `.pyc` and `.pyo`.
+- `--member PATH` (repeatable, `extract`): exact archive paths to extract.
+- The output suffix selects the format: `.p16archiv`, `.zip`, `.tar`, `.tar.gz`/`.tgz`, `.tar.bz2`/`.tbz2`, `.tar.xz`/`.txz`.
+
+### Automation
+
+- `--json` prints machine-readable results on stdout.
+- Errors go to stderr as `Error: …`, with control characters escaped.
+- `--password-stdin` reads one password line from stdin. Without it, the password is asked for with a hidden prompt, never echoed.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | `diff` found differences |
+| 2 | Error, invalid input or failed verification (also: a failed batch job, `recover` found nothing, usage errors) |
+| 130 | Interrupted or cancelled |
+
+## Desktop app
+
+| Tab | Purpose |
+| --- | --- |
+| Archive & Unpack | Collect files and folders, pack, verify, unpack, legacy Hypercube7D encryption, SFX export |
+| PDF Manual (SFX-Cart) | Manual text embedded in SFX carts |
+| SFX Design Editor | Presets, title, palette colors, `.p16canvas` background, live preview |
+| Archive Explorer | Browse, search and preview native, ZIP and TAR archives; extract, rename, add, remove, edit metadata, Save As |
+| Studio Tools | Batch verification, archive comparison, `.p16profile` build profiles |
+| Security Manager | AES/ChaCha encryption, key pairs, signing, verification, trusted keys |
+| Recovery & Streaming | Scan and repair damaged archives, cancellable streaming pack |
+| Batch & Settings | Job queue, `.p16batch` plans, reports, preferences and history |
+
+Long operations run in background threads. Workers never touch Tk directly; they hand progress and results to the main thread.
+
+## Native archive format
+
+UTF-8 text. STORE archives (format version 1) look like this:
+
+```text
+###### head ######
+author = "Ada"
+creation date = "2026-12-11"
+links = ["https://example.com"]
+directory numbers = 2
+data hash = "feb8229a…"
+note = "Demo"
+###### 1/2 ######
+id = 1
+hash = "98ea6e4f…"
+directory = ""
+name = "readme.txt"
+contents = "aGkK"
+>>>>>>END FILE<<<<<<
+###### 2/2 ######
+…
+>>>>>>END DATA<<<<<<
 ```
 
-Other module and function names, `import py16 as ...`, `from py16 import run as ...`, a conventional `if __name__ == "__main__":` block, and `update=`, `draw=` and `init=` are supported. `init` may be omitted. Standalone `.py` games using the same boot convention also work. A package starter can use relative imports; enclosing regular packages are taken into account.
+Compressed archives (version 2) start with the line `# P16ARCHIV v2` and replace `contents` with three lines:
 
-`.p16` and `.pdf` are offered as native cart candidates based on their extension and loaded using `py16.run_cart()`. The engine checks whether the native files are actually valid. An arbitrary PDF without a cart attachment is not a playable cart.
-
-### What happens at startup
-
-- The SFX verifies its embedded data and extracts to `extracted_p16_<name>_<id>` next to the SFX cart (fallback: current working directory). The ID is derived from the contents and start file; a different project version gets a different folder.
-- Identical files are reused; different files are not overwritten. Errors prevent startup. For a clean attempt, back up your own data and rename or remove the relevant installation folder.
-- All expected files are hashed again before launch.
-- For a Python project, `_p16archiv_launcher.py` and `_p16archiv_launcher.p16` are generated. The native cart takes over the project's callbacks instead of starting another main loop. The original starter remains unchanged. The runtime sets the working directory and project-specific import paths during callbacks and restores the original values afterwards. Local modules are isolated per launcher.
-- No second process or Pygame window is required. The generated native cart uses an absolute installation path; if the directory is moved, use the original SFX again.
-
-## SFX Design Editor (added in 2.0.2)
-
-The `Edit SFX design` button on the main tab opens the editor. It styles the screen **inside the fantasy console**, not the PDF cover. PDF styling remains the responsibility of the py-16 PDF editor.
-
-- Custom title (1–60 printable ASCII characters), background, title bar, title text, normal status, success, error, destination folder text, action area and action text.
-- Five presets: Classic, DOOM, Terminal, Ocean and Light. `Reset` restores all settings. Presets retain a custom title.
-- Select a color role and click one of the 16 preview swatches or enter any py-16 palette index from 0 to 255.
-- Live preview of five states: Ready to extract, Extracting, Ready to start, Completed and Error. The first 16 RGB preview colors and font are approximate; higher indices appear gray in the desktop editor but are passed unchanged to the actual console palette.
-- The design is embedded directly into the Python script during SFX export. No extra files or GUI dependencies are needed in the cart. The design is retained for the current editor session; previously exported carts keep their settings. The visible action areas are still activated using Z/A, not the mouse.
-- Installed project contents, native launcher, hashes and installation folder remain identical when only the design changes.
-
-### Canvas background (added in 2.0.3)
-
-- Select `Import .p16canvas` in the SFX Design Editor. The image appears behind the existing interface in the live preview. `Remove` removes it; `Reset` also resets Canvas settings. Color presets retain the image.
-- `Index 0 transparent` (default): pixels 00 show the selected background color. Disable it for black 00 pixels. Index 07 remains an ordinary image pixel. `Show title bar and title` can hide the title row; status, destination folder and action area remain visible.
-- Supports complete 256×224 V2 files (224 rows of 512 hexadecimal characters each) and older V1 files (256 hexadecimal characters per row). Comments and blank lines are allowed. Incomplete, mixed-version or invalid rows are rejected with an error message.
-- The 57,344 palette indices are compressed losslessly and embedded directly in the SFX code. The original file is not required. To install the original as a project resource as well, add it separately using Add Files.
-- At runtime the pixels are uploaded once into the SFX cart's own sprite sheet and subsequently rendered with 16 sprite blocks per frame. No additional Python libraries are needed. Rendering assumes the usual py-16 sprite transparency for index 0. The native project loader remains unchanged. The real engine and web player have not been retested graphically.
-- As before, palette indices from 16 onwards appear gray in the preview; all original indices are preserved in the cart. The Canvas file does not contain an RGB palette.
-
-Python API: `from p16archiv.canvas import load_p16canvas`; `design={"canvas": load_p16canvas("image.p16canvas"), "canvas_transparent": True, "show_header": False}`.
-
-A canonical test file is available at `examples/sfx_background.p16canvas`.
-
-API example:
-
-```python
-script = build_sfx_script(content, "main.py", design={
-    "title": "MY GAME", "background": 0, "header": 2,
-    "title_color": 10, "button": 8, "button_text": 7,
-})
+```text
+compression = "zlib"
+size = 3
+payload = "eJzLyOQCAAIXANw="
 ```
 
-Unspecified color fields use defaults. Invalid values are rejected before export.
+Rules:
 
-## Python API
+- `hash` is the SHA-256 of a member's original bytes. `data hash` is the SHA-256 of all original member bytes, concatenated in order.
+- Members are numbered `1..N` in order. The payload is Base64.
+- Paths are relative POSIX paths. They may not contain `..`, Windows-reserved names or the characters `\ : < > " | ? *`.
+- No two paths may differ only in case, and no file may also be used as a folder name.
+- Codecs: `store`, `zlib`, `lzma` (XZ), `bzip2`. Decompression is bounded by the declared size.
+- `auto` picks the smallest result per member, STORE included. To save time, members of 1 MiB or more are stored without trying the codecs when four spread samples do not shrink with fast DEFLATE and none of 16 anchors repeats elsewhere in the file. Repetition that every anchor misses can still cost a little compression. Smaller members always try every codec.
 
-```python
-from p16archiv import build_archive, build_sfx_script
+Verification and extraction of native archives stream with bounded memory. Packing writes straight into a hidden temporary file beside the output, verifies it and then publishes it.
 
-content = build_archive(entries, author="Me")  # (source file, relative archive path)
-script = build_sfx_script(content, "main.py", exclude_cache=True)
+## SFX carts
+
+`p16archiv sfx` (or the desktop app) turns files, a folder or an existing archive (`--from-archive`) into a single Python cart. On the console, pressing Z / (A) extracts the files into `extracted_p16_<name>_<id>/` next to the cart and then starts the game.
+
+### Start file (`--autorun PATH` or `--detect`)
+
+- **None:** extract only.
+- **`.p16` / `.pdf`:** a native cart, started with `py16.run_cart`.
+- **`.py`:** a conventional Python starter with exactly one `py16.run(update, draw[, init])` call. The call must be a top-level statement or inside an `if __name__ == "__main__":` guard. Only the call target (and the guard condition) is replaced. The game runs in the cart's engine loop with its own module scope, and comments and line numbers stay as written. Cache files are left out unless you pass `--include-cache`.
+
+### Payload
+
+- The cart holds a manifest (`[path, size, sha256]` per file) and the raw file bytes in manifest order. The bytes are compressed once (`-m auto|store|zlib`) and Base64-encoded once.
+- One SHA-256 covers the manifest and the payload. The whole payload is checked before anything is written.
+- Extraction is spread over frames (about 10 ms of work per frame) and shows a percentage.
+- Each file is written atomically. Files cut off by an interrupted older cart are completed. A file that was changed otherwise is never overwritten, and starting is refused until the installed files match the manifest.
+- The installation folder name has been stable since 2.0.1. Changing the design or the cart format never causes a reinstall.
+
+### Design
+
+Presets (`--preset`), a title (`--title`, 1–60 printable ASCII characters), palette colors (0–255), an optional 256×224 `.p16canvas` background (`--canvas`, `--opaque-canvas`), `--hide-header`, and a manual (`--manual`).
+
+## Encryption
+
+`p16archiv encrypt` writes the authenticated P16A v1 envelope (`.p16enc`) and accepts any file up to 128 MiB:
+
+| Offset | Size | Field |
+| ---: | ---: | --- |
+| 0 | 4 | `P16A` |
+| 4 | 1 | Version `1` |
+| 5 | 1 | Algorithm: `1` AES-256-GCM (default), `2` ChaCha20-Poly1305 |
+| 6 | 1 | KDF: `1` Argon2id, `2` scrypt |
+| 7 | 9 | KDF parameters (Argon2id: `>IIB` time, memory KiB, parallelism; scrypt: `>BII` log2 N, r, p) |
+| 16 | 16 | Salt |
+| 32 | 12 | Nonce |
+| 44 | n + 16 | Ciphertext and tag |
+
+- The 44-byte header is the associated data, so every header field is authenticated.
+- KDF defaults: Argon2id with t=3, m=64 MiB, p=4 when `argon2-cffi` is installed, otherwise scrypt with N=2^16, r=8, p=1. Choose explicitly with `--kdf`.
+- Every file gets a fresh salt and nonce.
+- Decryption authenticates everything before writing any plaintext.
+- Encryption is one-shot, not streaming.
+- `crypto-info` shows the header. It does not prove the file is valid.
+
+`--algorithm hypercube7d` selects the legacy Hypercube7D format (`.p16Xarc7d`) for compatibility. `decrypt` detects both formats. Hypercube7D has not been independently reviewed; use AES-256-GCM for new files.
+
+## Signatures and trusted keys
+
+- `keygen` creates an Ed25519 key pair: an encrypted PKCS#8 private key and a PEM public key.
+- `sign` writes a detached `.p16sig` JSON file. It signs `"P16ARCHIV detached signature v1\0"` plus the SHA-256 of the exact file bytes.
+- `verify-signature` needs a public key you trust: either `--public-key FILE`, or `--fingerprint` for a key in the local store `~/.p16archiv/trusted_keys.json`.
+- A fingerprint is the SHA-256 of the raw public key. `trust-add` only accepts a key together with a fingerprint you confirmed independently.
+- The store is a local list protected by your OS account. It is not a certificate authority and has no revocation.
+
+## Batch jobs, profiles, settings
+
+- The `batch-*` commands and `.p16batch` plans run independent jobs one after another. Jobs never overwrite anything and each has its own result; reports are JSON.
+- Plans are versioned JSON with absolute paths: at most 1,000 jobs and 2 MiB. They never contain passwords, key locations or commands, and loading a plan does not run it.
+- `.p16profile` build profiles store author, note, links, start file, compression and the cache policy, but no paths or passwords.
+- `~/.p16archiv/settings.json` holds compression defaults, recent archives (20) and batch history (100). Files from other releases with the same schema version load: missing settings get their defaults, and unknown ones are kept.
+
+## Recovery
+
+- `recover` scans a damaged native, unencrypted archive. It keeps every complete block that has a safe path and a matching per-file SHA-256.
+- `repair` writes those members into a new archive and never touches the source.
+- Global integrity cannot be established, original metadata is not copied, and missing bytes cannot be restored.
+
+## ZIP and TAR
+
+- Regular files are imported and exported with their paths and bytes. Empty folders, timestamps, permissions and P16 metadata are not kept.
+- Not supported: encrypted ZIP, 7z, RAR.
+- ZIP and TAR archives are processed in memory (container up to 640 MiB). Exports are read back and compared before they are published.
+
+## Safety notes and limits
+
+- **No-clobber publication:** an atomic "rename unless the target exists" (Linux, macOS, Windows), then a hard link, and only on file systems without either (some FAT/exFAT/NTFS drivers) an exclusively created placeholder. An existing file is never replaced.
+- **Temporary files:** hidden `.p16archiv-*.tmp`, `.p16pack-*` and `.p16archiv-stage-*` entries live beside the output or on the destination volume. They are removed on success and on errors, but can remain after a hard crash or power loss.
+- **Permissions:** on POSIX systems, archives, carts and extracted files get the usual permissions for new files (0666 minus your umask). Private keys, the trust store, settings and decrypted files are owner-only (0600).
+- **Symlinks:** symbolic-link inputs and destinations are refused.
+
+| Limit | Value |
+| --- | --- |
+| Compressed (V2) member / archive, decoded | 256 MiB / 512 MiB |
+| Members per native archive (streaming) | 100,000 |
+| ZIP/TAR container in memory | 640 MiB |
+| SFX payload | 512 MiB |
+| P16A plaintext | 128 MiB |
+| Batch plan | 1,000 jobs, 2 MiB |
+| Trusted keys | 1,000 |
+
+## Development
+
+```sh
+python -m pytest                    # from the repository root; GUI tests skip without a display
+xvfb-run -a python -m pytest        # include the Tk tests
+ruff check . && ruff format --check .
 ```
 
-The existing three positional arguments to `build_sfx_script` remain valid. `exclude_cache` and `compression` are optional keyword arguments. `p16archiv.launcher.discover_entries(entries)` returns `(archive path, mode)` pairs (`python` or `native`). `build_sfx_script` strictly validates the source archive (file count, end marker, per-file hashes, global hash and paths) when creating an SFX. Since 2.1.0, the desktop extractor, Verify and SFX builder share the same strict parser; since 2.2.0 it reads both legacy and compressed formats. Existing older SFX carts are not automatically repaired; regenerate them from the original files.
-
-## Limitations and security
-
-- The loader expects exactly one conventional `py16.run(update, draw[, init])` call at module level or in a standard main guard. Nested boot functions, dynamically resolved engine calls, additional run options, and arbitrary Python applications with their own event loops are not generally supported. Unrecognized starters are reported when creating the SFX. Projects that shadow engine or standard-library modules are rejected.
-- There is no Python sandbox: launching executes trusted project code. SHA-256 provides integrity checking, not publisher authentication. Extra files in the installation folder are not covered by the hashes; module isolation is not a security boundary. Projects with background threads that need relative paths or dynamic local imports outside callbacks are not covered.
-- Opening the generated native launcher directly does not repeat the SFX installation check. Use the SFX for verified installation and launch.
-- Console v1.2 and the web player are not included in this ZIP. The generic loader has been tested with a simulated engine; the earlier Doom-specific variant was confirmed by the user on the real console and in the web player. The generic loader and the new compressed SFX still need separate testing there. Web-player audio and UX are outside this release.
-
-## Tests
-
-```bash
-python3 -m unittest discover -s tests -v
-```
-
-The tests require neither Pygame nor an installed py-16 engine. They test actual SFX extraction and the generated launcher with a simulated engine. They do not replace graphical testing on the console.
+- `tests/fatlike_fs.py` is a small FUSE file system that behaves like FAT/exFAT drivers: no hard links, no rename flags. To run `tests/test_fileio.py` against it, or against a real USB stick, set `P16ARCHIV_FATLIKE_DIR` to a folder on that volume.
+- The version is defined once, in `p16archiv/_version.py`.
+- See `CHANGELOG.md` for the history and the tested scope of each release.

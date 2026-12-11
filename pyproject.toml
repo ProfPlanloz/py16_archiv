@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "p16archiv"
+dynamic = ["version"]
+description = "Archive and self-extracting cartridge tools for the py-16 fantasy console"
+readme = "README.md"
+requires-python = ">=3.10"
+
+[project.optional-dependencies]
+dnd = ["tkinterdnd2"]
+argon2 = ["argon2-cffi"]
+signatures = ["cryptography>=41"]
+security = ["cryptography>=41", "argon2-cffi"]
+
+[project.scripts]
+p16archiv = "p16archiv.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "p16archiv._version.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["p16archiv*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["F", "E9"]
+
+[tool.ruff.format]
+quote-style = "preserve"
