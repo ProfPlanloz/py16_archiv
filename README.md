@@ -1,4 +1,4 @@
-# p16archiv
+# py16archiv
 
 Archive and self-extracting cartridge tools for the py-16 fantasy console.
 
