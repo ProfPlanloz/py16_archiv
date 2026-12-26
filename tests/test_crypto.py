@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from p16archiv import crypto
+from py16archiv import crypto
 
 
 class FakeCipher:

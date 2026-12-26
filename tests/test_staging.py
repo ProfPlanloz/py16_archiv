@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from p16archiv import archive, fileio, packing, streaming
+from py16archiv import archive, fileio, packing, streaming
 
 
 class TestStaging(unittest.TestCase):

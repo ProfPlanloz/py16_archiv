@@ -140,6 +140,13 @@ dest_dir = ''
 extracted_count = 0
 state = 0
 _job = None
+# Games may rewrite their own data (caches, saves, settings) in the installation
+# folder. Program files must still match the archive before anything is started.
+_CODE = ('.py', '.pyw', '.pyc', '.pyd', '.so', '.dll', '.dylib', '.exe', '.sh', '.bat', '.p16', '.pdf')
+
+
+def _is_data(name):
+    return bool(AUTORUN_FILE) and name != AUTORUN_FILE and not name.lower().endswith(_CODE)
 
 
 def _safe_path(name):
@@ -266,6 +273,8 @@ def _write(name, data, members=(), replaceable=None):
         # Carts before 3.3.1 wrote in place: an interrupted write left a strict
         # prefix of the expected bytes. Finish that file; keep any other change.
         if not (len(current) < len(data) and data.startswith(current)) and not (replaceable and replaceable(current)):
+            if name in members and _is_data(name):
+                return path  # changed by the game: keep it
             raise FileExistsError('Different file exists: ' + name)
     try:
         with open(temp, 'xb') as handle:
@@ -283,6 +292,10 @@ def _write(name, data, members=(), replaceable=None):
 
 
 def _verify_file(name, digest):
+    if _is_data(name):
+        if not os.path.isfile(_safe_path(name)):
+            raise ValueError('Installed file missing: ' + name)
+        return
     with open(_safe_path(name), 'rb') as handle:
         checksum = hashlib.sha256()
         for chunk in iter(lambda: handle.read(65536), b''):
@@ -296,6 +309,20 @@ def _verify():
     for name, size, digest in MANIFEST:
         _verify_file(name, digest)
     return [name for name, _, _ in MANIFEST]
+
+
+def _installed():
+    # A complete earlier installation needs no second extraction. Files are
+    # published atomically, so an existing file is a finished file; shorter ones
+    # may stem from carts before 3.3.1 and take the normal way, which repairs them.
+    try:
+        for name, size, digest in MANIFEST:
+            if _is_data(name) and os.path.getsize(_safe_path(name)) < size:
+                return False
+            _verify_file(name, digest)
+        return bool(MANIFEST)
+    except (OSError, ValueError):
+        return False
 
 
 def _launch():
@@ -332,6 +359,9 @@ def init():
     status_msg = 'PRESS Z OR (A) TO EXTRACT...'
     extracted_count = 0
     state = 0
+    if AUTORUN_FILE and _installed():
+        status_msg = 'READY! PRESS Z TO START'
+        state = 3
 
 
 def update():

@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from p16archiv import archive, streaming, studio, signatures
-from p16archiv.cli import main
+from py16archiv import archive, streaming, studio, signatures
+from py16archiv.cli import main
 from contextlib import redirect_stdout, redirect_stderr
 from io import StringIO
 
@@ -169,7 +169,7 @@ class StudioTests(unittest.TestCase):
 
     def test_streaming_cli_never_uses_document(self):
         self.build()
-        with patch('p16archiv.cli.ArchiveDocument.open', side_effect=AssertionError('in-memory reader used')):
+        with patch('py16archiv.cli.ArchiveDocument.open', side_effect=AssertionError('in-memory reader used')):
             with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
                 self.assertEqual(main(['verify', str(self.p)]), 0)
                 self.assertEqual(main(['extract', str(self.p), '-o', str(self.root / 'out')]), 0)

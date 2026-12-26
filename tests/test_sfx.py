@@ -10,8 +10,8 @@ import types
 import unittest
 from unittest.mock import patch
 
-from p16archiv import build_archive, extract_archive, build_sfx_script
-from p16archiv.launcher import discover_entries, adapt_starter
+from py16archiv import build_archive, extract_archive, build_sfx_script
+from py16archiv.launcher import discover_entries, adapt_starter
 
 
 class Engine(types.ModuleType):
@@ -253,6 +253,47 @@ class TestSFX(unittest.TestCase):
                 self.assertEqual(env['state'], 5, env['status_msg'])
                 self.assertEqual((dest / 'save.txt').read_text(), changed)
 
+    def test_game_may_change_its_own_data(self):
+        starter = 'import py16\ndef u(): pass\ndef d(): pass\npy16.run(u, d)\n'
+        content, _ = self.archive({'main.py': starter, 'game.cache': 'as delivered', 'helper.py': 'x = 1'})
+        script = build_sfx_script(content, 'main.py')
+        env = self.cart(script)
+        self.assertEqual(env['state'], 0)
+        dest = self.extract(env)
+        self.launch(env)
+        for changed in ('rebuilt by the game, longer than before', 'short'):
+            with self.subTest(changed=changed):
+                (dest / 'game.cache').write_text(changed)
+                env = self.cart(script)
+                if env['state'] != 3:  # shorter file: runs through the extraction once more
+                    self.extract(env)
+                self.launch(env)
+                self.assertEqual((dest / 'game.cache').read_text(), changed)
+        # Program files are still protected, missing files are restored.
+        (dest / 'game.cache').unlink()
+        env = self.cart(script)
+        self.assertEqual(env['state'], 0)
+        self.extract(env)
+        self.assertEqual((dest / 'game.cache').read_text(), 'as delivered')
+        (dest / 'helper.py').write_text('x = 2')
+        env = self.cart(script)
+        self.assertEqual(env['state'], 0)
+        self.engine.key = True
+        env['update']()
+        self.engine.key = False
+        env['update']()
+        env['update']()
+        self.assertEqual(env['state'], 5)
+
+    def test_complete_installation_is_not_extracted_again(self):
+        content, _ = self.archive({'game.p16': 'cart data', 'a.bin': b'123'})
+        script = build_sfx_script(content, 'game.p16')
+        dest = self.extract(self.cart(script))
+        env = self.cart(script)
+        self.assertEqual((env['state'], env['status_msg']), (3, 'READY! PRESS Z TO START'))
+        env['B64_DATA'] = 'broken'  # payload is not needed any more
+        self.assertEqual(self.launch(env), dest / 'game.p16')
+
     def test_temporary_name_never_touches_members(self):
         files = {'.a.txt.p16part': 'member, not a leftover', 'a.txt': 'payload'}
         content, _ = self.archive(files)
@@ -375,7 +416,7 @@ class TestSFX(unittest.TestCase):
 
     def test_identity_uses_previous_payload_digest(self):
         import hashlib
-        from p16archiv import sfx
+        from py16archiv import sfx
 
         content, _ = self.archive({'x/a.bin': b'\x00\xff' * 99, 'b.txt': 'äöü', 'empty': b''})
         records = sfx._validated_records(content)

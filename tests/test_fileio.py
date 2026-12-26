@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from p16archiv import fileio, packing, streaming
+from py16archiv import fileio, packing, streaming
 
 
 def leftovers(folder):
@@ -94,9 +94,9 @@ class TestPermissions(unittest.TestCase):
             import cryptography.hazmat.primitives.ciphers.aead  # noqa: F401
         except ImportError as exc:
             self.skipTest(f'cryptography not usable: {exc}')
-        from p16archiv import security, signatures
-        from p16archiv.settings import Settings
-        from p16archiv.trust import TrustStore
+        from py16archiv import security, signatures
+        from py16archiv.settings import Settings
+        from py16archiv.trust import TrustStore
 
         normal = 0o666 & ~fileio._UMASK
         mode = lambda p: os.stat(p).st_mode & 0o777
@@ -115,7 +115,7 @@ class TestPermissions(unittest.TestCase):
                 security.encrypt_file(archive_path, root / 'a.p16enc', 'pw', kdf='scrypt')
                 security.decrypt_file(root / 'a.p16enc', root / 'plain.p16archiv', 'pw')
                 signatures.generate_keys(root / 'key.pem', root / 'key.pub', b'pw')
-                fingerprint = __import__('p16archiv.trust', fromlist=['identify']).identify(root / 'key.pub')[0]
+                fingerprint = __import__('py16archiv.trust', fromlist=['identify']).identify(root / 'key.pub')[0]
                 TrustStore(root / 'trust.json').add(root / 'key.pub', 'me', fingerprint)
             except RuntimeError:
                 self.skipTest('cryptography not installed')

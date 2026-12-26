@@ -7,8 +7,8 @@ from unittest.mock import patch
 import sys
 import types
 
-from p16archiv import build_archive, build_sfx_script
-from p16archiv.design import DEFAULT_DESIGN, normalize_design, PRESETS
+from py16archiv import build_archive, build_sfx_script
+from py16archiv.design import DEFAULT_DESIGN, normalize_design, PRESETS
 
 
 class DesignEngine(types.ModuleType):

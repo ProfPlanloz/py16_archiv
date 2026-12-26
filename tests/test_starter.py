@@ -9,8 +9,8 @@ import types
 import unittest
 from unittest.mock import patch
 
-from p16archiv import build_archive, build_sfx_script
-from p16archiv.launcher import adapt_starter
+from py16archiv import build_archive, build_sfx_script
+from py16archiv.launcher import adapt_starter
 
 # Each source ends with a '# MARK' line that must keep its line number.
 SOURCES = {

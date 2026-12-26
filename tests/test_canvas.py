@@ -4,9 +4,9 @@ import unittest
 from unittest.mock import patch
 import sys
 
-from p16archiv import build_archive, build_sfx_script
-from p16archiv.canvas import load_p16canvas, PIXELS
-from p16archiv.design import normalize_design
+from py16archiv import build_archive, build_sfx_script
+from py16archiv.canvas import load_p16canvas, PIXELS
+from py16archiv.design import normalize_design
 from test_design import DesignEngine
 
 

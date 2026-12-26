@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from p16archiv import build_archive, parse_archive, verify_archive, extract_archive, build_sfx_script
-from p16archiv.fileio import atomic_output, require_distinct
+from py16archiv import build_archive, parse_archive, verify_archive, extract_archive, build_sfx_script
+from py16archiv.fileio import atomic_output, require_distinct
 
 
 class TestArchive(unittest.TestCase):

@@ -11,29 +11,29 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import p16archiv
-from p16archiv import archive, cli, design, sources
-from p16archiv.settings import DEFAULTS, Settings
+import py16archiv
+from py16archiv import archive, cli, design, sources
+from py16archiv.settings import DEFAULTS, Settings
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class TestVersionSource(unittest.TestCase):
     def test_single_version(self):
-        from p16archiv._version import __version__
+        from py16archiv._version import __version__
 
-        self.assertEqual(p16archiv.__version__, __version__)
+        self.assertEqual(py16archiv.__version__, __version__)
         self.assertEqual(design.DEFAULT_DESIGN['title'], 'P16ARCHIV SFX CART ' + __version__)
         text = (ROOT / 'pyproject.toml').read_text()
         self.assertIn('dynamic = ["version"]', text)
-        self.assertIn('version = {attr = "p16archiv._version.__version__"}', text)
+        self.assertIn('version = {attr = "py16archiv._version.__version__"}', text)
         self.assertNotIn('\nversion = "', text)
 
 
 class TestPythonRequirement(unittest.TestCase):
     def test_minimum_version_and_stdlib_collision_check(self):
         self.assertIn('requires-python = ">=3.10"', (ROOT / 'pyproject.toml').read_text())
-        from p16archiv import build_archive, build_sfx_script
+        from py16archiv import build_archive, build_sfx_script
 
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
@@ -129,7 +129,7 @@ class TestCliOptions(unittest.TestCase):
 
         sub = next(a for a in cli.parser()._actions if isinstance(a, argparse._SubParsersAction))
         self.assertEqual(set(sub.choices) - {'gui'}, set(cli.HANDLERS))
-        self.assertEqual(len(sub.choices), 34)
+        self.assertEqual(len(sub.choices), 35)
 
     def test_read_password(self):
         args = type('Args', (), {'password_stdin': True})()
@@ -149,11 +149,11 @@ class TestCliOptions(unittest.TestCase):
 
     def test_collect_is_shared(self):
         self.assertIs(cli.collect, sources.collect)
-        import p16archiv.batch as batch
+        import py16archiv.batch as batch
 
         self.assertIs(batch.collect, sources.collect)
         # Library code must not pull in the CLI (checked in a fresh interpreter).
-        probe = 'import sys, p16archiv.batch; assert "p16archiv.cli" not in sys.modules'
+        probe = 'import sys, py16archiv.batch; assert "py16archiv.cli" not in sys.modules'
         subprocess.run(
             [sys.executable, '-c', probe],
             check=True,

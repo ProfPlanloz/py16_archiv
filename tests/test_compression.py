@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from p16archiv import build_archive, parse_archive, verify_archive, extract_archive, build_sfx_script
-from p16archiv.compression import MODES, encode, decode, MAX_FILE
+from py16archiv import build_archive, parse_archive, verify_archive, extract_archive, build_sfx_script
+from py16archiv.compression import MODES, encode, decode, MAX_FILE
 from test_sfx import Engine
 
 

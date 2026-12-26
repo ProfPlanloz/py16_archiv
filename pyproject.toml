@@ -16,13 +16,13 @@ signatures = ["cryptography>=41"]
 security = ["cryptography>=41", "argon2-cffi"]
 
 [project.scripts]
-p16archiv = "p16archiv.cli:main"
+p16archiv = "py16archiv.cli:main"
 
 [tool.setuptools.dynamic]
-version = {attr = "p16archiv._version.__version__"}
+version = {attr = "py16archiv._version.__version__"}
 
 [tool.setuptools.packages.find]
-include = ["p16archiv*"]
+include = ["py16archiv*"]
 
 [tool.ruff]
 line-length = 120

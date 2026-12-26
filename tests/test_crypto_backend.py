@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PROBE = 'import p16archiv.crypto as c; print(c.CRYPTO_AVAILABLE); print(c.BACKEND_ERROR or "")'
+PROBE = 'import py16archiv.crypto as c; print(c.CRYPTO_AVAILABLE); print(c.BACKEND_ERROR or "")'
 FAKE_CIPHER = (
     'import pathlib\npathlib.Path(__file__).with_name("IMPORTED").write_text("yes")\nclass Hypercube7D:\n    pass\n'
 )
@@ -40,7 +40,7 @@ class TestBackendDiscovery(unittest.TestCase):
 
     def test_loose_files_in_working_folder_are_ignored(self):
         self.assertEqual(self.run_python('-c', PROBE)[0], 'False')
-        self.run_python('-m', 'p16archiv', '--version')
+        self.run_python('-m', 'py16archiv', '--version')
         self.assertFalse(self.marker.exists(), 'cipher.py from the working folder was executed')
 
     def test_explicit_absolute_folder_is_used(self):
@@ -57,7 +57,7 @@ class TestBackendDiscovery(unittest.TestCase):
 
     def test_missing_backend_message_names_the_option(self):
         lines = self.run_python(
-            '-c', 'import p16archiv.crypto as c\ntry:\n    c._require()\nexcept RuntimeError as e:\n    print(e)'
+            '-c', 'import py16archiv.crypto as c\ntry:\n    c._require()\nexcept RuntimeError as e:\n    print(e)'
         )
         self.assertIn('P16ARCHIV_HYPERCUBE7D_DIR', lines[0])
 

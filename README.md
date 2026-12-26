@@ -34,7 +34,7 @@ Files with those names in the current folder are never imported.
 ## Quick start
 
 ```sh
-p16archiv                                   # desktop app (same as: python -m p16archiv)
+p16archiv                                   # desktop app (same as: python -m py16archiv)
 p16archiv pack mygame/ -o mygame.p16archiv  # folder contents become archive paths
 p16archiv verify mygame.p16archiv
 p16archiv list mygame.p16archiv --search data/
@@ -51,7 +51,7 @@ Existing outputs are only replaced with `--force`. Extraction never replaces a d
 | --- | --- |
 | Archives | `pack`, `list`, `info`, `verify`, `extract`, `diff` |
 | Editing | `convert`, `recompress`, `add`, `remove`, `rename`, `metadata` |
-| SFX carts | `detect`, `sfx` |
+| SFX carts | `detect`, `sfx`, `pdf` |
 | Encryption | `encrypt`, `decrypt`, `crypto-info` |
 | Signatures | `keygen`, `sign`, `verify-signature`, `key-fingerprint`, `trust-add`, `trust-list`, `trust-remove` |
 | Batch | `batch-verify`, `batch-pack`, `batch-extract`, `batch-convert`, `batch-recompress`, `batch-sign`, `batch-run` |
@@ -152,8 +152,19 @@ Verification and extraction of native archives stream with bounded memory. Packi
 - The cart holds a manifest (`[path, size, sha256]` per file) and the raw file bytes in manifest order. The bytes are compressed once (`-m auto|store|zlib`) and Base64-encoded once.
 - One SHA-256 covers the manifest and the payload. The whole payload is checked before anything is written.
 - Extraction is spread over frames (about 10 ms of work per frame) and shows a percentage.
-- Each file is written atomically. Files cut off by an interrupted older cart are completed. A file that was changed otherwise is never overwritten, and starting is refused until the installed files match the manifest.
+- Each file is written atomically. Files cut off by an interrupted older cart are completed. A file that was changed otherwise is never overwritten. Data files changed by the game (caches, saves, settings) are kept and do not block the start; program files must match the manifest.
+- If the installation is already complete, the cart skips the extraction and can be started right away.
 - The installation folder name has been stable since 2.0.1. Changing the design or the cart format never causes a reinstall.
+
+### PDF cartridges
+
+```sh
+p16archiv pdf mygame/ -o mygame.pdf --autorun main.py --title "MY GAME" --author "Me" \
+  --cover title.png --background "#000000" --band "#990000" --title-color "#FFFFFF" \
+  --manual manual.txt --shot "fight.png=First fight" --shot "boss.png=The boss"
+```
+
+This needs py-16 with its PDF extra (`pip install "py-16[pdf]" pillow`). Colors are palette numbers (0-255) or `#RRGGBB`, which selects the nearest palette color. Screenshots (at most 16) appear at the end of the manual, or where the manual file says `@image 1 50%`; `@page` starts a new page. Do not open the generated `.py` of a large SFX cart in an editor: the payload is a single line with millions of characters.
 
 ### Design
 

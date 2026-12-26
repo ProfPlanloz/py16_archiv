@@ -4,9 +4,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from p16archiv import batch, signatures, packing
-from p16archiv.explorer import ArchiveDocument
-from p16archiv.settings import Settings
+from py16archiv import batch, signatures, packing
+from py16archiv.explorer import ArchiveDocument
+from py16archiv.settings import Settings
 
 
 class BatchTests(unittest.TestCase):
@@ -155,7 +155,7 @@ class BatchTests(unittest.TestCase):
         args = [
             sys.executable,
             '-m',
-            'p16archiv',
+            'py16archiv',
             'batch-convert',
             str(self.native),
             '-o',
@@ -173,7 +173,7 @@ class BatchTests(unittest.TestCase):
         plan = self.root / 'run.p16batch'
         batch.save_plan(plan, [self.job('verify', self.native)])
         r = subprocess.run(
-            [sys.executable, '-m', 'p16archiv', 'batch-run', str(plan), '--json'], capture_output=True, text=True
+            [sys.executable, '-m', 'py16archiv', 'batch-run', str(plan), '--json'], capture_output=True, text=True
         )
         self.assertEqual(r.returncode, 0, r.stderr)
 

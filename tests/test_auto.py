@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from p16archiv import archive, compression, packing
-from p16archiv.compression import (
+from py16archiv import archive, compression, packing
+from py16archiv.compression import (
     AUTO_ANCHOR_SIZE,
     RepeatScanner,
     auto_should_store,
