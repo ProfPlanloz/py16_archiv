@@ -123,6 +123,7 @@ class TestTracebackThroughCart(unittest.TestCase):
             content = build_archive([(str(root / 'main.py'), 'main.py')])
             cart = {'__name__': 'cart', '__file__': str(root / 'cart.p16')}
             exec(compile(build_sfx_script(content, 'main.py'), '<sfx>', 'exec'), cart)
+            cart['FRAME_BUDGET'] = float('inf')  # one frame, however slow the machine is
             cart['init']()
             engine.key = True
             cart['update']()

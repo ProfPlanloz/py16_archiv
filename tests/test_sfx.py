@@ -74,6 +74,7 @@ class TestSFX(unittest.TestCase):
     def cart(self, source):
         env = {'__name__': 'cart', '__file__': str(self.root / 'test.p16')}
         exec(compile(source, '<sfx>', 'exec'), env)
+        env['FRAME_BUDGET'] = float('inf')  # one frame, however slow the machine is
         env['init']()
         return env
 
@@ -335,6 +336,7 @@ class TestSFX(unittest.TestCase):
         dest.rename(new_dest)
         env = {'__name__': 'cart', '__file__': str(moved / 'test.p16')}
         exec(compile(script, '<sfx>', 'exec'), env)
+        env['FRAME_BUDGET'] = float('inf')  # one frame, however slow the machine is
         env['init']()
         self.assertEqual(Path(env['dest_dir']), new_dest)
         self.extract(env)

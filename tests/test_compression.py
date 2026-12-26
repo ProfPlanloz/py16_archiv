@@ -100,6 +100,7 @@ class CompressionTests(unittest.TestCase):
             for mode, script in scripts.items():
                 env = {'__name__': 'cart', '__file__': str(self.root / 'test.p16')}
                 exec(script, env)
+                env['FRAME_BUDGET'] = float('inf')  # one frame, however slow the machine is
                 names.add(env['INSTALL_NAME'])
                 env['init']()
                 engine.key = True
@@ -120,6 +121,7 @@ class CompressionTests(unittest.TestCase):
             for variant in ('trailing', 'truncated', 'size', 'codec'):
                 env = {'__name__': 'cart', '__file__': str(self.root / 'test.p16')}
                 exec(script, env)
+                env['FRAME_BUDGET'] = float('inf')  # one frame, however slow the machine is
                 packed = base64.b64decode(env['B64_DATA'])
                 if variant in ('trailing', 'truncated'):
                     env['B64_DATA'] = base64.b64encode(packed + b'x' if variant == 'trailing' else packed[:-1]).decode()

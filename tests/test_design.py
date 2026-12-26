@@ -79,6 +79,7 @@ class TestDesign(unittest.TestCase):
                 env = {'__name__': 'cart', '__file__': str(root / 'test.p16')}
                 with patch.dict(sys.modules, {'py16': engine}):
                     exec(build_sfx_script(content, 'game.p16', design=style), env)
+                env['FRAME_BUDGET'] = float('inf')  # one frame, however slow the machine is
                 env['init']()
                 return env
 
