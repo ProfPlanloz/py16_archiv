@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.5.0 — Second Start & PDF Cartridges
+
+- SFX carts start again after the game has changed its own data. A game that rewrites a cache, save or settings file in the installation folder previously blocked every later start with "Different file exists" or "Installed file changed". Such files are now kept as they are. Program files (`.py`, `.p16`, `.pdf`, native libraries, scripts) and the start file must still match the archive. Extract-only carts are unchanged.
+- A complete installation is detected when the cart opens: it shows `READY! PRESS Z TO START` and skips the extraction. Missing files are restored. The installation folder name is unchanged, so existing folders are reused.
+- New command `p16archiv pdf`: writes the cart straight into a PDF cartridge with cover picture, colors, manual and screenshots, then reads it back and compares the embedded cart. The large generated Python file never has to be opened in an editor or IDE.
+- `pip install .` works again: `pyproject.toml` and the tests now use the current package folder `py16archiv`.
+
 ## 3.4.1 — Faster AUTO, README, Formatting & CI
 
 - AUTO skips the three full codecs for members of 1 MiB or more when four spread 64 KiB samples shrink by less than 0.5 % with zlib level 1 and none of 16 anchors (64 bytes each, spread over the member) occurs again elsewhere in it. The anchor check keeps long-range repetition, such as the same compressed asset stored twice in a ZIP, on the full path, where LZMA's 8 MiB dictionary can halve such a file; repetition that every anchor misses can still cost a little compression. Smaller members always try every codec. `pack_file` and in-memory AUTO (`build_archive`, Explorer saves) share the decision. On a 27 MB test set with media-like, text and repeated compressed data, packing took 2.5 s instead of 12.9 s of CPU and produced a byte-identical archive.

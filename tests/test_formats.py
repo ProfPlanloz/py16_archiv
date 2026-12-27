@@ -12,8 +12,8 @@ from unittest.mock import patch
 import warnings
 import zipfile
 
-from p16archiv import ArchiveDocument, formats
-from p16archiv.cli import main
+from py16archiv import ArchiveDocument, formats
+from py16archiv.cli import main
 
 
 class TestFormats(unittest.TestCase):

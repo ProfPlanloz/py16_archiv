@@ -7,8 +7,8 @@ from unittest.mock import patch
 import sys
 import types
 
-from p16archiv import build_archive, build_sfx_script
-from p16archiv.design import DEFAULT_DESIGN, normalize_design, PRESETS
+from py16archiv import build_archive, build_sfx_script
+from py16archiv.design import DEFAULT_DESIGN, normalize_design, PRESETS
 
 
 class DesignEngine(types.ModuleType):
@@ -79,6 +79,7 @@ class TestDesign(unittest.TestCase):
                 env = {'__name__': 'cart', '__file__': str(root / 'test.p16')}
                 with patch.dict(sys.modules, {'py16': engine}):
                     exec(build_sfx_script(content, 'game.p16', design=style), env)
+                env['FRAME_BUDGET'] = float('inf')  # one frame, however slow the machine is
                 env['init']()
                 return env
 

@@ -8,8 +8,8 @@ import time
 import unittest
 from unittest.mock import patch
 
-from p16archiv import streaming
-from p16archiv.uiqueue import UiQueue
+from py16archiv import streaming
+from py16archiv.uiqueue import UiQueue
 
 
 class TestUiQueue(unittest.TestCase):
@@ -65,7 +65,7 @@ class TestMainWindowThreading(unittest.TestCase):
     def setUp(self):
         self.root = make_root()
         self.addCleanup(self.root.destroy)
-        from p16archiv import gui
+        from py16archiv import gui
 
         self.gui = gui
         self.app = gui.P16ArchivCreator(self.root)

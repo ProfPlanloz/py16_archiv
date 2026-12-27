@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from p16archiv import ArchiveDocument, build_archive
-from p16archiv.explorer import preview, PREVIEW_LIMIT
+from py16archiv import ArchiveDocument, build_archive
+from py16archiv.explorer import preview, PREVIEW_LIMIT
 
 
 class TestExplorer(unittest.TestCase):
@@ -144,7 +144,7 @@ class TestExplorer(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             self.doc.save(out)
         self.assertEqual(out.read_bytes(), b'keep')
-        with patch('p16archiv.fileio.os.replace', side_effect=OSError('disk error')):
+        with patch('py16archiv.fileio.os.replace', side_effect=OSError('disk error')):
             with self.assertRaises(OSError):
                 self.doc.save(self.path, overwrite=True)
         self.assertEqual(self.path.read_bytes(), self.original)

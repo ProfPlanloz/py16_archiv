@@ -10,9 +10,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from p16archiv import __version__, crypto, security
-from p16archiv.cli import main
-from p16archiv.explorer import ArchiveDocument
+from py16archiv import __version__, crypto, security
+from py16archiv.cli import main
+from py16archiv.explorer import ArchiveDocument
 
 try:
     import tkinter  # noqa: F401 - availability check (module and Tk library)
@@ -49,11 +49,11 @@ class TestCLI(unittest.TestCase):
         return json.loads(self.call('pack', self.src, '-o', self.arc, '--json', *args))
 
     def test_subprocess_headless(self):
-        result = subprocess.run([sys.executable, '-m', 'p16archiv', '--version'], capture_output=True, text=True)
+        result = subprocess.run([sys.executable, '-m', 'py16archiv', '--version'], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), 'p16archiv ' + __version__)
         result = subprocess.run(
-            [sys.executable, '-m', 'p16archiv', 'pack', str(self.src), '-o', str(self.arc), '--json'],
+            [sys.executable, '-m', 'py16archiv', 'pack', str(self.src), '-o', str(self.arc), '--json'],
             capture_output=True,
             text=True,
         )
@@ -63,7 +63,7 @@ class TestCLI(unittest.TestCase):
             [
                 sys.executable,
                 '-c',
-                'import sys; from p16archiv.cli import main; main(["list", sys.argv[1]]); assert "tkinter" not in sys.modules and "py16" not in sys.modules',
+                'import sys; from py16archiv.cli import main; main(["list", sys.argv[1]]); assert "tkinter" not in sys.modules and "py16" not in sys.modules',
                 str(self.arc),
             ],
             check=True,
@@ -237,7 +237,7 @@ class TestCLI(unittest.TestCase):
 
     @unittest.skipUnless(TK_AVAILABLE, 'tkinter not available')
     def test_default_gui_dispatch(self):
-        with patch('p16archiv.gui.launch') as launch:
+        with patch('py16archiv.gui.launch') as launch:
             self.call()
             self.call('gui')
             self.assertEqual(launch.call_count, 2)

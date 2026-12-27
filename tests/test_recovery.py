@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from p16archiv import archive, packing, recovery, streaming
+from py16archiv import archive, packing, recovery, streaming
 
 
 class RecoveryTests(unittest.TestCase):
@@ -119,7 +119,7 @@ class RecoveryTests(unittest.TestCase):
         p.write_bytes(p.read_bytes().replace(archive.END_DATA.encode(), b''))
         out = self.root / 'new.p16archiv'
         result = subprocess.run(
-            [sys.executable, '-m', 'p16archiv', 'repair', str(p), '-o', str(out), '--json'],
+            [sys.executable, '-m', 'py16archiv', 'repair', str(p), '-o', str(out), '--json'],
             capture_output=True,
             text=True,
         )

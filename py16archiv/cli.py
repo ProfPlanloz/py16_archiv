@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 from dataclasses import asdict
 import getpass
 import json
@@ -272,7 +273,7 @@ def _cmd_edit(args):
 
 def _cmd_sfx(args):
     cmd = args.command
-    if cmd == 'sfx' and args.exclude_cache and args.include_cache:
+    if cmd != 'detect' and args.exclude_cache and args.include_cache:
         raise ValueError('--exclude-cache and --include-cache are mutually exclusive')
     content, sources = input_archive(args)
     if cmd == 'detect' or args.detect:
@@ -289,7 +290,12 @@ def _cmd_sfx(args):
         autorun = found[0]['path']
     else:
         autorun = args.autorun or ''
-    extras = [x for x in (args.manual, args.canvas) if x]
+    shots = []
+    if cmd == 'pdf':
+        for item in args.shot or []:
+            path, _, caption = item.partition('=')
+            shots.append((path, caption))
+    extras = [x for x in (args.manual, args.canvas, getattr(args, 'cover', None), *(p for p, _ in shots)) if x]
     output_guard(args.output, sources + extras, args.force)
     design = dict(PRESETS[args.preset])
     if args.title is not None:
@@ -308,6 +314,34 @@ def _cmd_sfx(args):
         design=design,
         compression=args.method,
     )
+    if cmd == 'pdf':
+        from . import pdfcart
+
+        # py-16 prints progress lines; keep stdout clean for --json.
+        with contextlib.redirect_stdout(sys.stderr):
+            pages = pdfcart.write_pdf(
+                script,
+                args.output,
+                title=args.title,
+                author=args.author,
+                cover=args.cover,
+                shots=shots,
+                background=args.background,
+                band=args.band,
+                title_color=args.title_color,
+                author_color=args.author_color,
+                font=args.font,
+                title_size=args.title_size,
+            )
+        emit(
+            args,
+            {'output': args.output, 'autorun': autorun, 'pages': pages, 'size': os.path.getsize(args.output)},
+            [
+                f'Created PDF cartridge: {quoted(args.output)} ({pages} pages, {os.path.getsize(args.output) / 1e6:.1f} MB)',
+                f'Start file: {quoted(autorun) if autorun else "extract only"}',
+            ],
+        )
+        return None
     write(args.output, script, args.force)
     emit(
         args,
@@ -470,7 +504,7 @@ HANDLERS = {
     **dict.fromkeys(('list', 'info', 'verify'), _cmd_inspect),
     **dict.fromkeys(('extract',), _cmd_extract),
     **dict.fromkeys(('convert', 'recompress', 'add', 'remove', 'rename', 'metadata'), _cmd_edit),
-    **dict.fromkeys(('sfx', 'detect'), _cmd_sfx),
+    **dict.fromkeys(('sfx', 'pdf', 'detect'), _cmd_sfx),
     **dict.fromkeys(('diff',), _cmd_diff),
     **dict.fromkeys(
         ('batch-run', 'batch-pack', 'batch-extract', 'batch-convert', 'batch-recompress', 'batch-sign'), _cmd_batch
@@ -564,6 +598,7 @@ def parser():
             c.add_argument('--clear-links', action='store_true')
     for name, help in [
         ('sfx', 'Generate a self-extracting Python cart'),
+        ('pdf', 'Generate a PDF cartridge with cover, manual and screenshots (needs py-16)'),
         ('detect', 'Find possible start files without executing them'),
     ]:
         c = command(name, help)
@@ -573,7 +608,7 @@ def parser():
             action='store_true',
             help='Read a single existing P16, ZIP or TAR archive instead of source files',
         )
-        if name == 'sfx':
+        if name in ('sfx', 'pdf'):
             output(c)
             method(c, ('auto', 'store', 'zlib'))
             g = c.add_mutually_exclusive_group()
@@ -586,6 +621,21 @@ def parser():
             c.add_argument('--title')
             c.add_argument('--opaque-canvas', action='store_true')
             c.add_argument('--hide-header', action='store_true')
+        if name == 'pdf':
+            c.add_argument('--author')
+            c.add_argument('--cover', help='Cover picture (PNG or JPEG)')
+            c.add_argument(
+                '--shot', action='append', metavar='FILE[=CAPTION]', help='Screenshot for the manual, repeatable'
+            )
+            for option, text in (
+                ('--background', 'Cover background'),
+                ('--band', 'Title band'),
+                ('--title-color', 'Title text'),
+                ('--author-color', 'Author text'),
+            ):
+                c.add_argument(option, metavar='COLOR', help=text + ' color: 0-255 or #RRGGBB')
+            c.add_argument('--font', choices=('helvetica', 'courier', 'times', 'pixel'))
+            c.add_argument('--title-size', type=int)
     c = command('diff', 'Compare member paths, contents and metadata (exit 1 for differences)')
     c.add_argument('old')
     c.add_argument('new')

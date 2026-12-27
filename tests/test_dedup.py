@@ -7,8 +7,8 @@ import time
 import unittest
 from pathlib import Path
 
-from p16archiv import archive, packing
-from p16archiv.launcher import discover_entries
+from py16archiv import archive, packing
+from py16archiv.launcher import discover_entries
 
 
 def reference_deduplicate(arcname, used):

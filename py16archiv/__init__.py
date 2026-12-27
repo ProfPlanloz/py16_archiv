@@ -8,7 +8,7 @@ testable) from the Tkinter front-end:
     sfx      -- self-extracting py16 cart (.py) generation
     gui      -- the Tkinter application
 
-Run the GUI with ``python -m p16archiv``.
+Run the GUI with ``python -m py16archiv``.
 """
 
 from __future__ import annotations

@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from p16archiv import crypto, security, signatures, trust, cli
+from py16archiv import crypto, security, signatures, trust, cli
 
 try:
     import cryptography  # noqa: F401 - availability check

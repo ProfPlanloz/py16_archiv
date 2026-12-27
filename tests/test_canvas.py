@@ -4,9 +4,9 @@ import unittest
 from unittest.mock import patch
 import sys
 
-from p16archiv import build_archive, build_sfx_script
-from p16archiv.canvas import load_p16canvas, PIXELS
-from p16archiv.design import normalize_design
+from py16archiv import build_archive, build_sfx_script
+from py16archiv.canvas import load_p16canvas, PIXELS
+from py16archiv.design import normalize_design
 from test_design import DesignEngine
 
 
@@ -75,6 +75,7 @@ class TestCanvas(unittest.TestCase):
         with patch.dict(sys.modules, {'py16': engine}):
             env = {'__name__': 'cart', '__file__': str(self.root / 'sfx.p16')}
             exec(build_sfx_script(archive, design={'canvas': self.pixels, 'background': 12, 'show_header': False}), env)
+            env['FRAME_BUDGET'] = float('inf')  # one frame, however slow the machine is
             default = {'__name__': 'cart'}
             exec(build_sfx_script(archive), default)
         self.assertEqual(env['INSTALL_NAME'], default['INSTALL_NAME'])
